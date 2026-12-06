@@ -1,14 +1,10 @@
 <script setup lang="ts">
 import { AudioLines, Play } from "@lucide/vue";
 import { Button } from "@ui-sdk/vue/button";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/vue/segmented-control";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/vue/toolbar";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { audioContext, canPlay, scheduleNote, stopNotes } from "./audio";
+import DirectionControl from "./components/DirectionControl.vue";
 import Neck from "./components/Neck.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import { createBassQuestion, placeLabel, type FretPosition } from "./bass";
@@ -29,11 +25,11 @@ import {
   presetTitle,
   relation,
   resultText,
-  type DirectionChoice,
   type Question,
 } from "./theory";
 
 const settings = ref<Settings>(loadSettings());
+const settingsOpen = ref(false);
 const stats = ref<Stats>(loadStats());
 const question = ref<Question | null>(null);
 const choice = ref<number | null>(null);
@@ -47,13 +43,6 @@ const timers: number[] = [];
 
 watch(settings, (value) => saveSettings(value), { deep: true });
 watch(stats, (value) => saveStats(value), { deep: true });
-
-const direction = computed({
-  get: () => settings.value.direction,
-  set: (value: DirectionChoice | null) => {
-    if (value) settings.value.direction = value;
-  },
-});
 
 const drill = computed(() => presetTitle(presetFor(settings.value.intervals)));
 
@@ -299,14 +288,16 @@ onUnmounted(() => {
     </header>
 
     <div class="controls">
-      <SegmentedControl v-model:value="direction" aria-label="Direction">
-        <SegmentedControlIndicator />
-        <SegmentedControlItem value="up">Up</SegmentedControlItem>
-        <SegmentedControlItem value="down">Down</SegmentedControlItem>
-        <SegmentedControlItem value="either">Either</SegmentedControlItem>
-      </SegmentedControl>
+      <DirectionControl
+        v-model="settings.direction"
+        :data-agent-hidden="settingsOpen ? '' : undefined"
+      />
       <p class="drill">{{ drill }}</p>
-      <SettingsDialog v-model="settings" @reset-score="resetScore" />
+      <SettingsDialog
+        v-model="settings"
+        @reset-score="resetScore"
+        @open-change="settingsOpen = $event"
+      />
     </div>
 
     <section class="card">
