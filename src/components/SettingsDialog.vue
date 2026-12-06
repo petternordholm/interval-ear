@@ -9,7 +9,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/vue/dialog";
-import { Field, FieldDescription, FieldLabel } from "@ui-sdk/vue/field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@ui-sdk/vue/field";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -26,6 +31,7 @@ import {
 import { Toggle, ToggleGroup } from "@ui-sdk/vue/toggle";
 import { Button } from "@ui-sdk/vue/button";
 import { computed } from "vue";
+import DirectionControl from "./DirectionControl.vue";
 import type { Settings as PracticeSettings } from "../storage";
 import {
   INTERVALS,
@@ -38,8 +44,9 @@ import {
 
 const settings = defineModel<PracticeSettings>({ required: true });
 
-defineEmits<{
+const emit = defineEmits<{
   resetScore: [];
+  openChange: [open: boolean];
 }>();
 
 const preset = computed({
@@ -91,13 +98,13 @@ const gapLabel = (seconds: number) => `${seconds.toFixed(1)} s`;
 </script>
 
 <template>
-  <Dialog>
+  <Dialog @open-change="(open: boolean) => emit('openChange', open)">
     <DialogTrigger>
       <Settings aria-hidden="true" />
       Settings
     </DialogTrigger>
     <DialogBackdrop />
-    <DialogContent>
+    <DialogContent initial-focus="content">
       <div class="dialog-head">
         <div>
           <DialogTitle>What to practice</DialogTitle>
@@ -110,93 +117,102 @@ const gapLabel = (seconds: number) => `${seconds.toFixed(1)} s`;
         </DialogClose>
       </div>
 
-      <Field>
-        <FieldLabel>Drill</FieldLabel>
-        <div class="scroller">
-          <SegmentedControl v-model:value="preset" aria-label="Drill">
-            <SegmentedControlIndicator />
-            <SegmentedControlItem
-              v-for="item in presets"
-              :key="item.id"
-              :value="item.id"
-            >
-              {{ item.label }}
-            </SegmentedControlItem>
-          </SegmentedControl>
-        </div>
-        <FieldDescription>{{
-          describeIntervals(settings.intervals)
-        }}</FieldDescription>
-      </Field>
+      <div data-slot="scroll">
+        <FieldGroup class="with-drill">
+          <Field>
+            <FieldLabel>Drill</FieldLabel>
+            <div class="scroller">
+              <SegmentedControl v-model:value="preset" aria-label="Drill">
+                <SegmentedControlIndicator />
+                <SegmentedControlItem
+                  v-for="item in presets"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.label }}
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </div>
+            <FieldDescription>{{
+              describeIntervals(settings.intervals)
+            }}</FieldDescription>
+          </Field>
 
-      <Field>
-        <FieldLabel>Intervals</FieldLabel>
-        <ToggleGroup
-          v-model:value="intervals"
-          class="intervals"
-          multiple
-          aria-label="Intervals in the drill"
-          @value-change="keepOne"
-        >
-          <Toggle
-            v-for="interval in INTERVALS"
-            :key="interval.semitones"
-            :value="String(interval.semitones)"
-            :aria-label="`${interval.short}, ${interval.name}`"
+          <Field>
+            <FieldLabel>Direction</FieldLabel>
+            <DirectionControl v-model="settings.direction" />
+          </Field>
+        </FieldGroup>
+
+        <Field>
+          <FieldLabel>Intervals</FieldLabel>
+          <ToggleGroup
+            v-model:value="intervals"
+            class="intervals"
+            multiple
+            aria-label="Intervals in the drill"
+            @value-change="keepOne"
           >
-            {{ interval.short }}
-          </Toggle>
-        </ToggleGroup>
-        <FieldDescription
-          >At least one interval stays on. A fifth above C is
-          G.</FieldDescription
-        >
-      </Field>
+            <Toggle
+              v-for="interval in INTERVALS"
+              :key="interval.semitones"
+              :value="String(interval.semitones)"
+              :aria-label="`${interval.short}, ${interval.name}`"
+            >
+              {{ interval.short }}
+            </Toggle>
+          </ToggleGroup>
+          <FieldDescription
+            >At least one interval stays on. A fifth above C is
+            G.</FieldDescription
+          >
+        </Field>
 
-      <Field>
-        <Slider
-          v-model:value="gap"
-          :min="0.2"
-          :max="1.5"
-          :step="0.1"
-          :format="gapLabel"
-        >
-          <div class="row">
-            <FieldLabel>Gap between the notes</FieldLabel>
-            <SliderValue />
-          </div>
-          <SliderControl>
-            <SliderTrack>
-              <SliderIndicator />
-              <SliderThumb />
-            </SliderTrack>
-          </SliderControl>
-        </Slider>
-      </Field>
+        <Field>
+          <Slider
+            v-model:value="gap"
+            :min="0.2"
+            :max="1.5"
+            :step="0.1"
+            :format="gapLabel"
+          >
+            <div class="row">
+              <FieldLabel>Gap between the notes</FieldLabel>
+              <SliderValue />
+            </div>
+            <SliderControl>
+              <SliderTrack>
+                <SliderIndicator />
+                <SliderThumb />
+              </SliderTrack>
+            </SliderControl>
+          </Slider>
+        </Field>
 
-      <Field>
-        <Slider
-          v-model:value="volume"
-          :min="0"
-          :max="1"
-          :step="0.05"
-          :format="{ style: 'percent' }"
-        >
-          <div class="row">
-            <FieldLabel>Volume</FieldLabel>
-            <SliderValue />
-          </div>
-          <SliderControl>
-            <SliderTrack>
-              <SliderIndicator />
-              <SliderThumb />
-            </SliderTrack>
-          </SliderControl>
-        </Slider>
-      </Field>
+        <Field>
+          <Slider
+            v-model:value="volume"
+            :min="0"
+            :max="1"
+            :step="0.05"
+            :format="{ style: 'percent' }"
+          >
+            <div class="row">
+              <FieldLabel>Volume</FieldLabel>
+              <SliderValue />
+            </div>
+            <SliderControl>
+              <SliderTrack>
+                <SliderIndicator />
+                <SliderThumb />
+              </SliderTrack>
+            </SliderControl>
+          </Slider>
+        </Field>
+      </div>
 
       <div class="dialog-actions">
-        <Button @click="$emit('resetScore')">Clear score</Button>
+        <Button @click="emit('resetScore')">Clear score</Button>
         <DialogClose data-variant="solid">Done</DialogClose>
       </div>
     </DialogContent>
