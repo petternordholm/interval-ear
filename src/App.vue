@@ -28,6 +28,20 @@ import {
   type Question,
 } from "./theory";
 
+const COMPACT_QUERY = "(orientation: landscape) and (max-height: 500px)";
+
+function compactMedia(): MediaQueryList | null {
+  if (typeof window.matchMedia !== "function") return null;
+  return window.matchMedia(COMPACT_QUERY);
+}
+
+const compactList = compactMedia();
+const compact = ref(compactList?.matches ?? false);
+
+function onCompactChange() {
+  compact.value = compactList?.matches ?? false;
+}
+
 const settings = ref<Settings>(loadSettings());
 const settingsOpen = ref(false);
 const stats = ref<Stats>(loadStats());
@@ -83,6 +97,23 @@ const scoreLine = computed(() => {
   const percent = Math.round((stats.value.correct / stats.value.heard) * 100);
   return `${stats.value.streak} streak · ${stats.value.correct}/${stats.value.heard} · ${percent}%`;
 });
+
+const compactScore = computed(() => {
+  if (stats.value.heard === 0) return "";
+  const percent = Math.round((stats.value.correct / stats.value.heard) * 100);
+  return `${stats.value.streak} streak · ${percent}%`;
+});
+
+const barCopy = computed(() => {
+  if (audioError.value && phase.value !== "revealed") return audioError.value;
+  if (phase.value === "revealed" && verdict.value) return verdict.value.text;
+  if (question.value) return prompt.value;
+  return "Find the second note on the bass";
+});
+
+const barIsVerdict = computed(
+  () => phase.value === "revealed" && verdict.value?.text === barCopy.value,
+);
 
 const neckLabel = computed(() => {
   if (!question.value)
@@ -264,17 +295,21 @@ function onKeydown(event: KeyboardEvent) {
   play("both");
 }
 
-onMounted(() => window.addEventListener("keydown", onKeydown));
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+  compactList?.addEventListener("change", onCompactChange);
+});
 onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
+  compactList?.removeEventListener("change", onCompactChange);
   clearTimers();
   stopNotes();
 });
 </script>
 
 <template>
-  <main class="ear">
-    <header class="top">
+  <main class="ear" :data-layout="compact ? 'compact' : undefined">
+    <header v-if="!compact" class="top">
       <div>
         <p class="eyebrow">Ear training</p>
         <h1>Interval ear</h1>
@@ -287,7 +322,7 @@ onUnmounted(() => {
       </p>
     </header>
 
-    <div class="controls">
+    <div v-if="!compact" class="controls">
       <DirectionControl
         v-model="settings.direction"
         :data-agent-hidden="settingsOpen ? '' : undefined"
@@ -301,13 +336,13 @@ onUnmounted(() => {
     </div>
 
     <section class="card">
-      <p v-if="!question" class="intro">
+      <p v-if="!compact && !question" class="intro">
         You see the root, for example E2. A second note plays. Find it on the
         bass, by string and fret. A fifth above E2 is B2, on the G string at
         fret 4.
       </p>
 
-      <div class="score">
+      <div v-if="!compact" class="score">
         <div class="pitch-card" :data-live="sounding === 'root' || undefined">
           <p class="kicker">Root</p>
           <p class="pitch">{{ rootPitch }}</p>
@@ -320,10 +355,55 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <p v-if="audioError" class="alert" role="alert">{{ audioError }}</p>
-      <p class="status" aria-live="polite">{{ status }}</p>
+      <p v-if="!compact && audioError" class="alert" role="alert">
+        {{ audioError }}
+      </p>
+      <p v-if="compact" class="sr-only" aria-live="polite">{{ status }}</p>
+      <p v-else class="status" aria-live="polite">{{ status }}</p>
 
-      <div v-if="question" class="transport-wrap">
+      <div
+        v-if="compact"
+        class="practice-bar"
+        role="region"
+        aria-label="Practice"
+      >
+        <p
+          class="bar-copy"
+          :role="audioError && phase !== 'revealed' ? 'alert' : undefined"
+          :data-live="sounding ? '' : undefined"
+          :data-correct="
+            barIsVerdict ? (verdict?.correct ? 'true' : 'false') : undefined
+          "
+          :data-clamp="barIsVerdict ? 2 : undefined"
+        >
+          {{ barCopy }}
+        </p>
+        <p v-if="compactScore" class="bar-score">{{ compactScore }}</p>
+        <div class="bar-actions">
+          <Button
+            v-if="phase === 'ready'"
+            class="start"
+            data-variant="solid"
+            @click="begin"
+            >Play</Button
+          >
+          <Button v-else @click="play('both')">Replay</Button>
+          <Button
+            v-if="phase === 'revealed'"
+            data-variant="solid"
+            @click="nextRound"
+            >Next</Button
+          >
+          <SettingsDialog
+            v-model="settings"
+            icon
+            @reset-score="resetScore"
+            @open-change="settingsOpen = $event"
+          />
+        </div>
+      </div>
+
+      <div v-if="question && !compact" class="transport-wrap">
         <Toolbar class="transport" aria-label="Playback">
           <ToolbarButton @click="play('root')">
             <Play aria-hidden="true" />
@@ -342,7 +422,7 @@ onUnmounted(() => {
         </Toolbar>
       </div>
 
-      <div v-else class="ready-actions">
+      <div v-else-if="!compact" class="ready-actions">
         <Button class="start" data-variant="solid" @click="begin"
           >Play the first note</Button
         >
@@ -355,10 +435,11 @@ onUnmounted(() => {
         :answer-at="answerAt"
         :touched="touched"
         :sounding="sounding"
+        :compact="compact"
         :label="neckLabel"
         @pick="onPickPosition"
       />
-      <p class="hint">
+      <p v-if="!compact" class="hint">
         G is the top string. 0 is open. Orange is the root. The same tone sits
         on more than one string. Space replays both notes.
         <span class="swipe"
@@ -366,7 +447,11 @@ onUnmounted(() => {
         >
       </p>
 
-      <div v-if="verdict" class="verdict" :data-correct="verdict.correct">
+      <div
+        v-if="!compact && verdict"
+        class="verdict"
+        :data-correct="verdict.correct"
+      >
         <p>{{ verdict.text }}</p>
         <Button data-variant="solid" @click="nextRound">Next note</Button>
       </div>
