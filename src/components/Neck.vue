@@ -23,7 +23,7 @@ const props = defineProps<{
   choice: number | null;
   answerAt: FretPosition | null;
   touched: FretPosition | null;
-  sounding: "root" | "other" | null;
+  sounding: "root" | "other" | "fret" | null;
   label: string;
   compact?: boolean;
 }>();

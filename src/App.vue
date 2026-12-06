@@ -50,7 +50,7 @@ const choice = ref<number | null>(null);
 const answerAt = ref<FretPosition | null>(null);
 const touched = ref<FretPosition | null>(null);
 const phase = ref<"ready" | "guess" | "revealed">("ready");
-const sounding = ref<"root" | "other" | null>(null);
+const sounding = ref<"root" | "other" | "fret" | null>(null);
 const status = ref("");
 const audioError = ref("");
 const timers: number[] = [];
@@ -94,14 +94,12 @@ const verdict = computed(() => {
 
 const scoreLine = computed(() => {
   if (stats.value.heard === 0) return "No notes yet";
-  const percent = Math.round((stats.value.correct / stats.value.heard) * 100);
-  return `${stats.value.streak} streak · ${stats.value.correct}/${stats.value.heard} · ${percent}%`;
+  return `${stats.value.streak} streak · ${stats.value.correct}/${stats.value.heard} · ${scorePercent(stats.value)}%`;
 });
 
 const compactScore = computed(() => {
   if (stats.value.heard === 0) return "";
-  const percent = Math.round((stats.value.correct / stats.value.heard) * 100);
-  return `${stats.value.streak} streak · ${percent}%`;
+  return `${stats.value.streak} streak · ${scorePercent(stats.value)}%`;
 });
 
 const barCopy = computed(() => {
@@ -122,6 +120,10 @@ const neckLabel = computed(() => {
     return "Bass neck. The right frets are marked. Click a fret to hear it.";
   return "Bass neck. Choose the note you heard.";
 });
+
+function scorePercent(value: Stats): number {
+  return Math.round((value.correct / value.heard) * 100);
+}
 
 function clearTimers() {
   while (timers.length > 0) {
@@ -192,12 +194,21 @@ function hearKey(midi: number) {
   }
   stopNotes();
   clearTimers();
-  sounding.value = null;
+  const current = question.value;
+  if (current && midi === current.root) sounding.value = "root";
+  else if (current && phase.value === "revealed" && midi === current.target)
+    sounding.value = "other";
+  else sounding.value = "fret";
   scheduleNote(
     midi,
     audioContext().currentTime + 0.04,
     0.8,
     settings.value.volume,
+  );
+  timers.push(
+    window.setTimeout(() => {
+      sounding.value = null;
+    }, 850),
   );
   status.value = `Playing ${noteSpoken(midi)}`;
 }
