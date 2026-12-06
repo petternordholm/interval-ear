@@ -42,6 +42,10 @@ import {
   type PresetId,
 } from "../theory";
 
+defineProps<{
+  icon?: boolean;
+}>();
+
 const settings = defineModel<PracticeSettings>({ required: true });
 
 const emit = defineEmits<{
@@ -99,9 +103,12 @@ const gapLabel = (seconds: number) => `${seconds.toFixed(1)} s`;
 
 <template>
   <Dialog @open-change="(open: boolean) => emit('openChange', open)">
-    <DialogTrigger>
+    <DialogTrigger
+      :aria-label="icon ? 'Settings' : undefined"
+      :class="icon ? 'settings-icon' : undefined"
+    >
       <Settings aria-hidden="true" />
-      Settings
+      <span v-if="!icon">Settings</span>
     </DialogTrigger>
     <DialogBackdrop />
     <DialogContent initial-focus="content">

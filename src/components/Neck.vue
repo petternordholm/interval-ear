@@ -25,6 +25,7 @@ const props = defineProps<{
   touched: FretPosition | null;
   sounding: "root" | "other" | null;
   label: string;
+  compact?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -33,9 +34,11 @@ const emit = defineEmits<{
 
 const showNotes = ref(true);
 
-const laneStyle = {
-  gridTemplateColumns: `repeat(${FRET_NUMBERS.length}, minmax(2.65rem, 1fr))`,
-};
+const laneStyle = computed(() => ({
+  gridTemplateColumns: props.compact
+    ? `repeat(${FRET_NUMBERS.length}, minmax(0, 1fr))`
+    : `repeat(${FRET_NUMBERS.length}, minmax(2.65rem, 1fr))`,
+}));
 
 const board = computed(() => ({
   root: props.root,
@@ -77,7 +80,7 @@ const caption = computed(() => {
 
 <template>
   <div class="neck-answer">
-    <div class="notes-row">
+    <div v-if="!compact" class="notes-row">
       <Toggle
         v-model:pressed="showNotes"
         class="note-names"
@@ -86,8 +89,13 @@ const caption = computed(() => {
         Note names
       </Toggle>
     </div>
-    <div class="neck-scroll">
-      <div class="neck" role="group" :aria-label="label">
+    <div class="neck-scroll" :data-fit="compact ? 'width' : undefined">
+      <div
+        class="neck"
+        role="group"
+        :aria-label="label"
+        :data-fit="compact ? 'width' : undefined"
+      >
         <div class="neck-row" aria-hidden="true">
           <span class="neck-gutter">fret</span>
           <div class="neck-lane" :style="laneStyle">
@@ -127,7 +135,7 @@ const caption = computed(() => {
                 @click="emit('pick', fret.spot)"
               >
                 <span class="neck-spot">
-                  <template v-if="showNotes">
+                  <template v-if="showNotes && !compact">
                     <span class="neck-name">{{ fret.name }}</span>
                     <span class="neck-oct">{{ fret.octave }}</span>
                   </template>
@@ -138,6 +146,6 @@ const caption = computed(() => {
         </div>
       </div>
     </div>
-    <p class="neck-caption">{{ caption }}</p>
+    <p v-if="!compact" class="neck-caption">{{ caption }}</p>
   </div>
 </template>
