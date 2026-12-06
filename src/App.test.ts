@@ -311,6 +311,49 @@ test("the prompt pulses while a note sounds and hides the other note", async () 
   }
 });
 
+test("a fret tap pulses the bar, and the right frets pulse when that note plays", async () => {
+  vi.useFakeTimers();
+  viewport(true);
+  allowSound();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const user = userEvent.setup({
+    advanceTimers: vi.advanceTimersByTime,
+    delay: null,
+  });
+  render(App);
+
+  const neck = screen.getByRole("group", { name: /Bass neck/ });
+  await user.click(
+    within(neck).getByRole("button", { name: "E 1, E string, open" }),
+  );
+  const prompt = screen.getByText("Find the second note on the bass");
+  expect(prompt.hasAttribute("data-live")).toBe(true);
+
+  await user.click(screen.getByRole("button", { name: "Play" }));
+  await user.click(
+    within(neck).getByRole("button", { name: "E 1, E string, open" }),
+  );
+  await vi.advanceTimersByTimeAsync(3000);
+  const verdict = screen.getByText(
+    "You played E1. The note was A2, a perfect fourth above E2.",
+  );
+  expect(verdict.hasAttribute("data-live")).toBe(false);
+
+  const correct = () =>
+    within(neck).getByRole("button", {
+      name: "A 2, G string, fret 2, the note that played",
+    });
+  await user.click(
+    within(neck).getByRole("button", { name: "B 2, G string, fret 4" }),
+  );
+  expect(verdict.hasAttribute("data-live")).toBe(true);
+  expect(correct().hasAttribute("data-live")).toBe(false);
+
+  await user.click(correct());
+  expect(verdict.hasAttribute("data-live")).toBe(true);
+  expect(correct().hasAttribute("data-live")).toBe(true);
+});
+
 test("a browser that cannot play sound shows that in the prompt's place", async () => {
   viewport(true);
   vi.spyOn(Math, "random").mockReturnValue(0);

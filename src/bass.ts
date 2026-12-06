@@ -78,7 +78,7 @@ export function inlayCount(fret: number): 0 | 1 | 2 {
 
 export function spotLive(
   spot: FretPosition,
-  sounding: "root" | "other" | null,
+  sounding: "root" | "other" | "fret" | null,
   root: number | null,
   target: number | null,
 ): boolean {
